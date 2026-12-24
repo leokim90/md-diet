@@ -50,6 +50,44 @@ class DietTest(unittest.TestCase):
         self.assertIn("decisions-extra.md", always)
         self.assertIn("api.md", on_demand)
 
+    # count 는 폴더 구조와 무관하게 지정한 파일의 크기를 보여 준다
+    def test_count_reports_given_files(self):
+        self.write("notes/instructions.md", "- 한글 규칙\n- rule\n")
+        out = self.diet("count", "notes/instructions.md").stdout
+        self.assertIn("2 lines", out)
+        self.assertIn("total ~", out)
+
+    # 채팅용 스킬에 들어가는 스크립트는 원본과 같아야 한다
+    def test_chat_skill_ships_the_same_script(self):
+        chat = HERE.parent / "chat/md-diet-chat/scripts/diet.py"
+        self.assertEqual(chat.read_bytes(), DIET.read_bytes())
+
+    # CLAUDE.md 가 없으면 AGENTS.md 가 대신 로드되므로 상시 로드로 세야 한다
+    def test_measure_counts_agents_md_when_no_claude_md_exists(self):
+        for path in self.root.rglob("CLAUDE.md"):
+            path.unlink()
+        self.write("AGENTS.md", "- agents rule\n")
+        always = self.diet("measure").stdout.split("LOADED ON DEMAND")[0]
+        self.assertIn("AGENTS.md fallback", always)
+
+    # 공백이 든 폴더 이름도 백틱 안에 있으면 없는 경로로 잡아야 한다
+    def test_check_finds_dead_path_with_spaces(self):
+        (self.root / "my docs").mkdir()
+        self.write("my docs/real.md", "x\n")
+        self.write("CLAUDE.md", "- see `my docs/missing.md` and `my docs/real.md`\n")
+        out = self.diet("check").stdout
+        self.assertIn("my docs/missing.md", out)
+        self.assertNotIn("my docs/real.md", out)
+
+    # cp949 콘솔에서 이모지가 든 줄을 출력해도 멈추지 않아야 한다
+    def test_output_survives_cp949_console(self):
+        (self.root / "my docs").mkdir()
+        self.write("CLAUDE.md", "- \U0001F680 see `my docs/missing.md`\n")
+        env = {**os.environ, "HOME": str(self.home), "PYTHONIOENCODING": "cp949"}
+        done = subprocess.run([sys.executable, DIET, "check"], cwd=self.root, env=env, capture_output=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn(b"missing.md", done.stdout)
+
     # 코드 안의 @ 표기는 import 가 아니다
     def test_measure_ignores_imports_in_code(self):
         self.write("CLAUDE.md", "`@docs/style.md`\n\n```\n@docs/style.md\n```\n")

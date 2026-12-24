@@ -86,10 +86,16 @@ def measure(root):
     home = Path.home() / ".claude"
     if (home / "CLAUDE.md").is_file():
         add(home / "CLAUDE.md", "user")
+    found_claude_md = False
     for folder in [*reversed(root.parents), root]:
         for name in MEMORY_NAMES:
             if (folder / name).is_file():
+                found_claude_md = True
                 add(folder / name, "project" if folder == root else "parent folder")
+    # 이 폴더와 상위 폴더 어디에도 CLAUDE.md 가 없으면 Claude Code 는 AGENTS.md 를 대신 읽는다(2.1.358 에서 확인)
+    agents_loaded = not found_claude_md and (root / "AGENTS.md").is_file()
+    if agents_loaded:
+        add(root / "AGENTS.md", "AGENTS.md fallback")
     for rules in (home / "rules", root / ".claude" / "rules"):
         if rules.is_dir():
             for path in walk(rules):
@@ -116,7 +122,7 @@ def measure(root):
             print(f"  {len(text.splitlines()):>5} lines {len(text.encode()):>7} bytes"
                   f" ~{tokens(text):>6} tokens  {kind:<18} {path}")
         print(f"  project ~{project} tokens, with user and parent files ~{total} (estimate)\n")
-    if (root / "AGENTS.md").is_file():
+    if (root / "AGENTS.md").is_file() and not agents_loaded:
         text = read(root / "AGENTS.md")
         print(f"AGENTS.md: {len(text.splitlines())} lines, {len(text.encode())} bytes"
               " (read by Codex and other agents; not counted above)")
@@ -141,7 +147,10 @@ def check(root):
                     if name not in scripts:
                         found += 1
                         print(f"DEAD COMMAND  {source.name}:{number}  '{name}' is not in package.json scripts")
-            for name in re.findall(r"(?<![\w@:/.~*-])((?:[\w.-]+/)+[\w.-]*)", line):
+            names = re.findall(r"(?<![\w@:/.~*-])((?:[\w.-]+/)+[\w.-]*)", line)
+            # 공백이 든 폴더 이름은 백틱으로 감싼 경로에서만 알아볼 수 있다
+            names += [n for n in re.findall(r"`([^`\n]*\s[^`\n]*/[^`\n]*)`", line)]
+            for name in dict.fromkeys(names):
                 name = name.rstrip(".")
                 first = name.split("/")[0]
                 if (root / first).is_dir() and not (root / name).exists():
@@ -230,13 +239,32 @@ def verify(folder, dests):
     return 1 if missing else 0
 
 
+# 지정한 파일들의 줄 수·바이트·토큰 어림값을 보여 준다. 폴더 구조와 무관하게 쓸 수 있다
+def count(files):
+    total = 0
+    for name in files:
+        path = Path(name)
+        if not path.is_file():
+            sys.exit(f"no such file: {name}")
+        text = read(path)
+        total += tokens(text)
+        print(f"  {len(text.splitlines()):>5} lines {len(text.encode()):>7} bytes ~{tokens(text):>6} tokens  {name}")
+    print(f"  total ~{total} tokens (estimate)")
+    return 0
+
+
 # 명령줄 인자를 받아 해당 기능을 실행한다
 def main():
+    # 한글 Windows(cp949) 콘솔은 이모지를 출력하지 못해 멈춘다. 못 쓰는 글자는 ? 로 바꿔 계속 간다
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("measure", "check"):
         sub.add_parser(name).add_argument("root", nargs="?", default=".")
-    sub.add_parser("backup").add_argument("files", nargs="+")
+    for name in ("backup", "count"):
+        sub.add_parser(name).add_argument("files", nargs="+")
     v = sub.add_parser("verify")
     v.add_argument("folder")
     v.add_argument("dests", nargs="+")
@@ -246,6 +274,8 @@ def main():
         if not root.is_dir():
             sys.exit(f"not a folder: {root}")
         return (measure if args.command == "measure" else check)(root)
+    if args.command == "count":
+        return count(args.files)
     return backup(args.files) if args.command == "backup" else verify(args.folder, args.dests)
 
 
