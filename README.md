@@ -17,6 +17,8 @@ Claude Code에서 두 줄을 차례로 입력합니다.
 /plugin install md-diet@md-diet
 ```
 
+첫 줄에서 SSH 오류가 나면 주소를 `https://github.com/leokim90/md-diet.git`으로 바꿔 입력하세요.
+
 Python 3.9 이상이 필요합니다. 다른 패키지는 필요 없고, 스크립트는 네트워크를 쓰지 않습니다.
 
 플러그인 없이 쓰려면 `skills/md-diet` 폴더를 통째로 `~/.claude/skills/`에 복사하세요.

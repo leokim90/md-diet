@@ -1,7 +1,7 @@
 {
   "name": "md-diet",
   "description": "Shrinks bloated CLAUDE.md and AGENTS.md files without losing rules, with a backup and a line-by-line check",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": { "name": "leokim90" },
   "homepage": "https://github.com/leokim90/md-diet",
   "repository": "https://github.com/leokim90/md-diet",
