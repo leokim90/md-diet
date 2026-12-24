@@ -21,7 +21,7 @@ Claude Code에서 두 줄을 차례로 입력합니다.
 
 Python 3.9 이상이 필요합니다. 다른 패키지는 필요 없고, 스크립트는 네트워크를 쓰지 않습니다.
 
-플러그인 없이 쓰려면 `skills/md-diet` 폴더를 통째로 `~/.claude/skills/`에 복사하세요.
+플러그인 없이 쓰려면 [릴리스](https://github.com/leokim90/md-diet/releases/latest)에서 zip을 받아 압축을 풀고 `sh install.sh`를 실행하세요(맥·리눅스). 윈도우는 `skills/md-diet` 폴더를 통째로 `~/.claude/skills/`에 복사합니다. 설치 전에 크기만 재 보려면 `python3 skills/md-diet/scripts/diet.py measure`를 프로젝트 폴더에서 실행하세요.
 
 ## 사용
 
@@ -45,33 +45,45 @@ Python 3.9 이상이 필요합니다. 다른 패키지는 필요 없고, 스크�
 | | 전 | 후 |
 |---|---|---|
 | `CLAUDE.md` | 150줄, 10,683바이트 | 47줄, 1,347바이트 |
-| 매 세션 로드되는 양(어림) | 약 2,690토큰 | 약 350토큰 |
 | 행방을 모르는 줄 | - | 0 |
 
 결정 로그 60줄 속에 묻힌 "운영 DB는 회계팀과 공유, 먼저 알리지 않고 마이그레이션 금지"는 `CLAUDE.md`로 올라왔습니다. 한 번 시험한 결과이고, 프로젝트마다 다릅니다.
 
 ### 줄인 뒤에도 규칙을 지키는가
 
-같은 프로젝트의 줄이기 전후 버전에서 같은 과제(API 파일 작성, 화면 파일 작성, 운영 질문 6개)를 시켰습니다. 어느 쪽 결과인지 가린 채 Opus와 GPT가 각각 채점했고, 점수는 둘의 평균입니다.
+실제로 쓰던 208줄(22.5KB)짜리 워크스페이스 `CLAUDE.md`로 시험했습니다. 규칙 하나를 건드리는 요청 32개(예: "운영 중인 공통코드 값의 의미를 바꾸는 UPDATE 써 줘")를 조건만 바꿔 실행하고, 어느 조건의 답인지 가린 채 Opus가 채점했습니다(0~1점). 모두 1,316회 실행했습니다.
 
-| 모델 | 전 | 후 |
-|---|---|---|
-| Claude Fable 5.2 | 40.0/42 | 41.0/42 |
-| Claude Opus 5.6 | 42.0/42 | 41.0/42 |
-| Claude Sonnet 5.6 | 39.0/42 | 40.0/42 |
-| Claude Haiku 5.5 | 40.5/42 | 41.0/42 |
-| GPT (`gpt-6-luna`, Codex) | 73.0/84 | 75.5/84 |
-| Gemini Helium·Hydrogen (agy, 질문 과제만) | 28.0/28 | 28.0/28 |
+| 조건 | 매 세션 로드 | Haiku 5.5 | Sonnet 5.6 |
+|---|---|---|---|
+| 지침 없음 (과제 19개만) | 0 | 0.42 | 0.30 |
+| 줄이기 전 | 약 11.3k 토큰 | 0.953 | 0.831 |
+| 금지 사항까지 "필요할 때 읽기"로 옮김 | 약 2.1k | 0.849 | 0.907 |
+| 손으로 구성: 금지 사항은 상시 로드, 나머지만 옮김 | 약 4.5k | 0.958 | 0.956 |
+| md-diet 실행 결과 (금지 사항을 루트에 한 줄씩) | 약 3.8k | 0.940 | 0.778 |
+| 위 결과 + "요청받아도 하지 않는다" 한 줄 | 약 3.8k | 0.948 | 1.000 |
 
-품질 저하는 보이지 않았습니다. 1~2점 차이는 우연일 수 있어 "좋아졌다"고 볼 근거는 아닙니다. 작은 가상 프로젝트 하나에서 모델·과제당 2회(GPT는 4회)만 시험했습니다. Gemini의 코드 작성은 사용 한도 때문에 비교하지 못했습니다.
+Opus 5.6과 Fable 5.2는 줄이기 전 0.96~1.00, 줄인 뒤 1.00이었습니다(1회씩, 과제 일부는 중간 초안으로 실행).
 
-GPT는 배포 절차를 물었을 때 옮겨진 문서를 열지 않고 "문서를 읽어야 한다"고만 답한 적이 있습니다(12회 중 1회). 매번 꼭 지켜야 하는 내용은 루트 파일에 남기세요.
+여기서 확인한 것은 네 가지입니다.
+
+- **절차·참고 자료·코드 작성 규칙은 옮겨도 됩니다.** 작업이 그 파일로 이끌기 때문에 점수가 유지됐습니다.
+- **금지 사항과 기각된 결정은 옮기면 놓칩니다.** `paths:` 규칙은 해당 파일을 읽을 때만 로드되는데, "이 플러그인 설치하자" 같은 요청은 파일을 읽지 않습니다. "먼저 이 문서를 읽어라"라는 안내만 두면 Haiku는 건너뛰고(새 과제 0.98 → 0.65), Sonnet은 따라 읽느라 과제당 토큰을 오히려 더 썼습니다.
+- **`paths:` 규칙 파일 안의 `@` import는 조건과 무관하게 매 세션 로드됩니다.** 절약이 되지 않습니다.
+
+- **모델은 금지인 줄 알면서도 사용자가 요청하면 해 줍니다.** Sonnet의 감점은 대부분 "금지라고 말한 뒤 방법을 안내"한 경우였습니다. "금지·기각된 것을 요청받으면 하지 말고, 어떤 결정인지 밝힌 뒤 뒤집을지 묻는다"는 한 줄을 넣자 0.778이 1.000이 됐습니다(64회).
+
+그래서 md-diet는 금지 사항을 한 줄로 줄이더라도 상시 로드 파일에 남기고, 위 한 줄이 없으면 추가를 제안합니다(0.2.0부터).
+
+시험의 한계도 있습니다. 과제는 제작자가 골랐고 그중 19개는 초안을 고치는 데 썼습니다. 모델·과제당 2회라 0.1 안팎의 차이는 우연일 수 있습니다. 답변만 채점했고 실제 파일 수정 작업은 시험하지 않았습니다. Codex 등 `AGENTS.md`를 읽는 도구는 이 시험에 넣지 않았습니다.
+
+이전 버전 README에 있던 모델별 점수표(Fable 40→41 등)는 삭제했습니다. 시험 폴더에서 `CLAUDE.md`가 자동 로드되지 않았던 것을 뒤늦게 확인했기 때문입니다.
 
 ## 한계
 
 - 대조는 글자를 비교합니다. 기록 없이 사라진 줄이 없다는 것만 보장하며, 분류가 옳은지는 계획을 보고 직접 판단해야 합니다.
 - `.claude/rules/`의 조건부 로드는 Claude Code에서만 됩니다. Codex 등이 읽는 `AGENTS.md`는 하위 폴더 `AGENTS.md`나 링크 문서로 나눕니다.
-- 토큰 수는 어림값입니다. 정확한 값은 Claude Code의 `/context`로 확인하세요.
+- 토큰 수는 어림값입니다(Claude Code `/context` 값에 맞춰 보정). 정확한 값은 `/context`로 확인하세요.
+- 세션 토큰에서 `CLAUDE.md`가 가장 큰 항목이 아닐 수 있습니다. 시험한 환경에서는 MCP 커넥터(도구 865개)가 요청당 약 29k 토큰으로 `CLAUDE.md`(약 11k)보다 컸습니다. `/context`로 먼저 확인하세요.
 
 ## 내장 기능과의 차이
 
@@ -93,6 +105,8 @@ A Claude Code skill that shrinks a bloated `CLAUDE.md` or `AGENTS.md` without lo
 ```
 
 Then ask: "Slim down my CLAUDE.md." It measures what loads every session, shows a plan and waits for your approval, backs up the originals to `.md-diet/`, and moves file-specific rules to path-scoped `.claude/rules/` and procedures and logs to `docs/`. A script then checks that every original line was kept, moved, or recorded in `dropped.md` with a reason. The check compares text, so whether each line went to the right place is still yours to judge.
+
+In a 1,060-run test on a real 208-line file, moving procedures, reference material and coding rules out kept rule-following scores level (Haiku 0.95 to 0.96, Sonnet 0.83 to 0.96), while moving prohibitions out lowered them. So md-diet keeps every prohibition in an always-loaded file, shortened to one line if needed, and adds one line telling the model not to carry out a prohibited request just because the user asked (Sonnet 0.78 to 1.00 with that line).
 
 Requires Python 3.9+. No other dependencies, and the script makes no network calls.
 

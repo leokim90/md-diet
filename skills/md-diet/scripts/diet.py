@@ -27,10 +27,11 @@ def read(path):
 
 
 # 토큰 수를 어림한다. 한글은 영문보다 글자당 토큰이 많아 따로 센다
+# 계수는 Claude Code /context 가 보고한 값에 맞췄다(영문 6.2KB=2.2k, 한글 섞인 22.6KB=10.9k)
 def tokens(text):
-    """Rough estimate: 4 ASCII characters, or 1 other character, per token."""
+    """Rough estimate: 2.8 ASCII characters per token, 1.66 tokens per other character."""
     ascii_chars = sum(1 for c in text if ord(c) < 128)
-    return ascii_chars // 4 + (len(text) - ascii_chars)
+    return round(ascii_chars / 2.8 + (len(text) - ascii_chars) * 1.66)
 
 
 # 의존성·빌드·백업 폴더를 건너뛰며 문서 파일을 찾는다
@@ -94,6 +95,11 @@ def measure(root):
             for path in walk(rules):
                 if has_paths(path):
                     on_demand.append((path, "rule with paths"))
+                    # paths 규칙 안의 @import는 조건과 무관하게 세션 시작 때 로드된다(실측)
+                    for sub in imports(path):
+                        if sub.resolve() not in seen:
+                            seen.add(sub.resolve())
+                            always.append((sub, "import in a rule"))
                 else:
                     add(path, "rule without paths")
     for path in walk(root):

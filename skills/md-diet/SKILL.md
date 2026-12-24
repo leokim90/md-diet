@@ -27,7 +27,8 @@ The helper is `scripts/diet.py` beside this file (in Claude Code: `${CLAUDE_SKIL
 |---|---|
 | Guardrail whose breach is costly (production, data, secrets, money), wherever it was found | Root file |
 | Real commands, one-paragraph overview, conventions used in most tasks | Root file |
-| Rule that matters only when touching certain files | `.claude/rules/<topic>.md` with `paths:` |
+| Prohibition or rejected decision that can come up in conversation ("install this plugin", "add a database", "upgrade X") | Root file. If there are too many, one decisions file that the root file imports with `@` |
+| Rule about how to write code in certain files | `.claude/rules/<topic>.md` with `paths:` |
 | Multi-step procedure (release, migration, onboarding) | `docs/<topic>.md`, or a skill if Claude should run it |
 | Decision log, history, rationale | `docs/decisions.md`; copy any rule still in force to the root file |
 | File tree, dependency list, anything `ls` or a manifest shows | Drop |
@@ -49,7 +50,17 @@ paths:
 - Validate every request body.
 ```
 
-It loads when Claude reads a matching file, so a rule that must hold before any file is opened belongs in the root file.
+It loads only when Claude reads a matching file. A request made in conversation reads no file, and neither does writing a new file, so a prohibition placed there is missed. A pointer ("read docs/decisions.md before changing hooks") is not enough for prohibitions either: in tests the weaker models skipped it and the stronger ones spent more tokens following it than the file would have cost loaded. Pointers work for procedures and reference, which the task itself sends Claude to look up.
+
+Keep every prohibition always loaded. Shorten it to one line if needed, with the reason and history moved to a doc. An `@` import inside a `paths:` rule file also loads at session start, whatever its paths say, so it saves nothing.
+
+Models often know a prohibition and still do what the user asks. If the root file holds prohibitions or rejected decisions and has no line like the one below, add it in the file's language and list it in the plan as the one line that is new:
+
+```markdown
+If the user asks for something this file prohibits or lists as rejected, do not do it or explain how. Say which decision applies and ask whether to reverse it.
+```
+
+In tests this line alone took one model from 0.78 to 1.00 on rule-following.
 
 End the root file with one line per moved file saying when to read it: `- Releasing: docs/release.md`. Write these as plain paths. An `@docs/release.md` import loads in full at session start and saves nothing. For an `@` import that is already there, keep it if its content matters in most sessions; otherwise turn it into a plain path.
 
@@ -66,4 +77,4 @@ End the root file with one line per moved file saying when to read it: `- Releas
 
 ## Report
 
-Give, in this order: size before and after (root file, and the project total from `measure`), files created, lines dropped by reason, contradictions and dead references for the user to confirm, the `verify` result, and the backup folder.
+Give, in this order: size before and after (root file, and the project total from `measure`), files created, lines dropped by reason, contradictions and dead references for the user to confirm, the `verify` result, the backup folder, and any prohibition that now sits in a file that is not always loaded.

@@ -42,6 +42,14 @@ class DietTest(unittest.TestCase):
         self.assertNotIn("api.md", always)
         self.assertIn("api.md", on_demand)
 
+    # paths 규칙 안의 import 는 조건과 무관하게 세션 시작 때 로드되므로 상시 로드로 세야 한다
+    def test_measure_counts_import_inside_paths_rule_as_always_loaded(self):
+        self.write("docs/decisions-extra.md", "- never do x\n")
+        self.write(".claude/rules/api.md", '---\npaths:\n  - "src/api/**"\n---\n@../../docs/decisions-extra.md\n')
+        always, on_demand = self.diet("measure").stdout.split("LOADED ON DEMAND")
+        self.assertIn("decisions-extra.md", always)
+        self.assertIn("api.md", on_demand)
+
     # 코드 안의 @ 표기는 import 가 아니다
     def test_measure_ignores_imports_in_code(self):
         self.write("CLAUDE.md", "`@docs/style.md`\n\n```\n@docs/style.md\n```\n")
