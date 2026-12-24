@@ -1,0 +1,12 @@
+{
+  "name": "md-diet",
+  "description": "CLAUDE.md and AGENTS.md slimming skill",
+  "owner": { "name": "leokim90" },
+  "plugins": [
+    {
+      "name": "md-diet",
+      "source": "./",
+      "description": "Shrinks bloated CLAUDE.md and AGENTS.md files without losing rules, with a backup and a line-by-line check"
+    }
+  ]
+}
